@@ -16,7 +16,7 @@ Add this to your package's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_map_polygon_editor: ^0.1.2
+  flutter_map_polygon_editor: ^0.2.0
   flutter_map: ^8.1.1
   latlong2: ^0.9.1
 ```
