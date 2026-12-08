@@ -10,7 +10,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
   flutter_map: ^8.1.1
   latlong2: ^0.9.1
   flutter_map_polygon_editor:
