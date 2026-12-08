@@ -7,7 +7,7 @@ A polygon and polyline editor for Flutter Map applications. This package provide
 ### Polygon Editing
 ![Polygon Editor Demo](assets/polygon-optimized.gif)
 
-### Polyline Editing  
+### Polyline Editing
 ![Polyline Editor Demo](assets/polyline-optimized.gif)
 
 ## Installation
@@ -16,7 +16,7 @@ Add this to your package's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_map_polygon_editor: ^1.0.0
+  flutter_map_polygon_editor: ^0.1.2
   flutter_map: ^8.1.1
   latlong2: ^0.9.1
 ```
@@ -32,12 +32,14 @@ flutter pub get
 ```dart
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_map_polygon_editor/polygon_editor.dart';
+import 'package:flutter_map_polygon_editor/flutter_map_polygon_editor.dart';
 import 'package:latlong2/latlong.dart';
 
 class MapWithEditor extends StatefulWidget {
+  const MapWithEditor({super.key});
+
   @override
-  _MapWithEditorState createState() => _MapWithEditorState();
+  State<MapWithEditor> createState() => _MapWithEditorState();
 }
 
 class _MapWithEditorState extends State<MapWithEditor> {
@@ -69,12 +71,13 @@ class _MapWithEditorState extends State<MapWithEditor> {
         children: [
           TileLayer(
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.example.app',
           ),
           PolygonEditor(
             controller: _controller,
             style: PolygonEditorStyle(
               borderColor: Colors.blue,
-              fillColor: Colors.blue.withOpacity(0.3),
+              fillColor: Colors.blue.withValues(alpha: 0.3),
             ),
           ),
         ],
@@ -88,9 +91,16 @@ class _MapWithEditorState extends State<MapWithEditor> {
 
 ### Basic Setup
 
-1. **Create a controller**:
+1. **Create a controller** (optionally with initial `mode` and `points`):
 ```dart
-final controller = PolygonEditorController();
+final controller = PolygonEditorController(
+  mode: PolygonEditorMode.polygon,
+  points: [
+    const LatLng(51.5, -0.1),
+    const LatLng(51.51, -0.09),
+    const LatLng(51.5, -0.08),
+  ],
+);
 ```
 
 2. **Add the editor to your map**:
@@ -113,21 +123,23 @@ void dispose() {
 
 ```dart
 // Add points programmatically
-controller.addPoint(LatLng(51.5074, -0.1278));
+controller.addPoint(const LatLng(51.5074, -0.1278));
 
 // Switch between modes
 controller.setMode(PolygonEditorMode.line);
 controller.setMode(PolygonEditorMode.polygon);
 
-// Get current points
-List<LatLng> points = controller.points;
+// Get current points (unmodifiable view)
+final List<LatLng> points = controller.points;
 
 // Clear all points
 controller.clear();
 
-// Listen to changes
+// Listen to changes (skip expensive work while dragging)
 controller.addListener(() {
-  print('Points changed: ${controller.points.length}');
+  if (!controller.isDragging) {
+    debugPrint('Points updated: ${controller.points.length}');
+  }
 });
 ```
 
@@ -141,20 +153,27 @@ PolygonEditor(
   style: PolygonEditorStyle(
     borderWidth: 3.0,
     borderColor: Colors.red,
-    fillColor: Colors.red.withOpacity(0.2),
+    fillColor: Colors.red.withValues(alpha: 0.2),
+    pointSize: const Size(24, 24),
+    midpointSize: const Size(20, 20),
+    minTouchTargetSize: 48.0,
   ),
 )
 ```
 
 #### Custom Markers
 
+Marker sizes are controlled by `PolygonEditorStyle.pointSize` and `PolygonEditorStyle.midpointSize` so that the layout and touch target wrapper stay aligned with your widget's visual size:
+
 ```dart
 PolygonEditor(
   controller: controller,
+  style: const PolygonEditorStyle(
+    pointSize: Size(20, 20),
+    midpointSize: Size(16, 16),
+  ),
   pointBuilder: (context, position, isDragging) {
     return Container(
-      width: 20,
-      height: 20,
       decoration: BoxDecoration(
         color: isDragging ? Colors.red : Colors.blue,
         shape: BoxShape.circle,
@@ -164,13 +183,11 @@ PolygonEditor(
   },
   midpointBuilder: (context, position, isDragging) {
     return Container(
-      width: 16,
-      height: 16,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: Colors.green,
         shape: BoxShape.circle,
       ),
-      child: Icon(Icons.add, size: 12, color: Colors.white),
+      child: const Icon(Icons.add, size: 12, color: Colors.white),
     );
   },
 )
@@ -178,44 +195,78 @@ PolygonEditor(
 
 #### Performance Tuning
 
+`throttleDuration` throttles both vertex and midpoint drag updates (`16ms` by default). Set `Duration.zero` to disable throttling for immediate updates on every pointer move:
+
 ```dart
 PolygonEditor(
   controller: controller,
-  throttleDuration: Duration(milliseconds: 16), // 60 FPS
-  // Or disable throttling for maximum responsiveness
-  throttleDuration: Duration.zero,
+  throttleDuration: const Duration(milliseconds: 16), // ~60 FPS (default)
+)
+```
+
+```dart
+PolygonEditor(
+  controller: controller,
+  throttleDuration: Duration.zero, // Disable throttling
 )
 ```
 
 ### User Interactions
 
-- **Long press map**: Add new point
-- **Drag point**: Move existing point
-- **Long press point**: Remove point
-- **Drag midpoint**: Create new point at that position
+Built-in interactions on `PolygonEditor`:
+- **Drag point**: Move an existing vertex
+- **Long press point**: Remove a vertex
+- **Drag midpoint**: Insert a new vertex at that position
+
+Map-level interactions wired via `MapOptions` (as shown in the Quick Start):
+- **Long press map**: Call `controller.addPoint(point)` in `MapOptions.onLongPress` to append a new vertex
 
 ## API Reference
 
+### PolygonEditor
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `controller` | `PolygonEditorController` | required | Manages vertices, mode, and drag state |
+| `pointBuilder` | `Widget Function(BuildContext, LatLng, bool)?` | `null` (`defaultPointBuilder`) | Custom builder for vertex markers |
+| `midpointBuilder` | `Widget Function(BuildContext, LatLng, bool)?` | `null` (`defaultMidpointBuilder`) | Custom builder for midpoint markers |
+| `style` | `PolygonEditorStyle` | `const PolygonEditorStyle()` | Visual styling and marker/touch sizes |
+| `throttleDuration` | `Duration` | `const Duration(milliseconds: 16)` | Throttle interval for vertex and midpoint drag updates |
+
 ### PolygonEditorController
 
-| Method | Description |
-|--------|-------------|
-| `addPoint(LatLng point)` | Adds a point to the end of the list |
-| `insertPoint(int index, LatLng point)` | Inserts a point at the specified index |
-| `updatePoint(int index, LatLng point)` | Updates an existing point |
-| `removePoint(int index)` | Removes a point by index |
-| `removeLast()` | Removes and returns the last point |
-| `clear()` | Removes all points |
-| `setPoints(List<LatLng> points)` | Replaces all points |
-| `setMode(PolygonEditorMode mode)` | Switches between polygon and line modes |
+| Member | Type / Signature | Description |
+|--------|------------------|-------------|
+| `PolygonEditorController({mode, points})` | Constructor | Creates a controller with optional initial `mode` (`polygon`) and `points` |
+| `points` | `List<LatLng>` (`UnmodifiableListView`) | Unmodifiable view of the current vertices |
+| `mode` | `PolygonEditorMode` | Current editing mode (`polygon` or `line`) |
+| `isDragging` | `bool` | Whether a vertex or midpoint is currently being dragged |
+| `addPoint(LatLng point)` | `void` | Appends a point to the end of the list |
+| `insertPoint(int index, LatLng point)` | `void` | Inserts a point at the specified index |
+| `updatePoint(int index, LatLng point)` | `void` | Updates an existing point (no-op if unchanged) |
+| `removePoint(int index)` | `LatLng?` | Removes and returns the point at `index`, or `null` if out of bounds |
+| `removeLast()` | `LatLng?` | Removes and returns the last point, or `null` if empty |
+| `clear()` | `void` | Removes all points (no-op if already empty) |
+| `setPoints(List<LatLng> points)` | `void` | Replaces all points with a defensive copy (no-op if equal) |
+| `setMode(PolygonEditorMode mode)` | `void` | Switches between `polygon` and `line` modes |
 
 ### PolygonEditorStyle
+
+Supports `copyWith(...)`, value equality (`==` / `hashCode`), and `toString()`.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `borderWidth` | `double` | `2.0` | Width of the border stroke |
-| `borderColor` | `Color` | `Colors.red` | Color of the border |
-| `fillColor` | `Color` | Semi-transparent red | Fill color for polygons |
+| `borderColor` | `Color` | `Colors.red` | Color of the border stroke |
+| `fillColor` | `Color` | `Color(0x80FF0000)` | Fill color for polygons (ignored in line mode) |
+| `pointSize` | `Size` | `Size(24, 24)` | Visual size of point markers |
+| `midpointSize` | `Size` | `Size(20, 20)` | Visual size of midpoint markers |
+| `minTouchTargetSize` | `double` | `48.0` | Minimum logical-pixel hit target size around markers (`0` matches visual size) |
+
+### Default Markers
+
+- `DefaultPointMarker({required bool isDragging, Color color = Colors.blue, Color? draggingColor, Color borderColor = Colors.white})`
+- `DefaultMidpointMarker({required bool isDragging, Color color = Colors.green, Color? draggingColor, Color borderColor = Colors.white, Color iconColor = Colors.white})`
 
 ## Contributing
 

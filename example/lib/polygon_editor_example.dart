@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:flutter_map_polygon_editor/polygon_editor.dart';
+import 'package:flutter_map_polygon_editor/flutter_map_polygon_editor.dart';
 
 class PolygonEditorExample extends StatefulWidget {
   const PolygonEditorExample({super.key});

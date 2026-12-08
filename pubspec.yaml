@@ -3,6 +3,18 @@ description: Polygon and polyline editor for Flutter Map with drag markers and c
 version: 0.1.2
 homepage: https://github.com/tdz4/flutter_map_polygon_editor
 repository: https://github.com/tdz4/flutter_map_polygon_editor
+issue_tracker: https://github.com/tdz4/flutter_map_polygon_editor/issues
+topics:
+  - flutter-map
+  - map
+  - polygon
+  - polyline
+  - gis
+screenshots:
+  - description: Interactive polygon editing demo
+    path: assets/polygon-optimized.gif
+  - description: Interactive polyline editing demo
+    path: assets/polyline-optimized.gif
 
 environment:
   sdk: ">=3.6.0 <4.0.0"

@@ -1,5 +1,6 @@
 name: polygon_editor_example
 description: "Example app demonstrating flutter_map_polygon_editor package."
+publish_to: none
 version: 1.0.1+1
 
 environment:
